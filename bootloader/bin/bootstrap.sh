@@ -160,17 +160,20 @@ get_center_pad() {
   print_spaces "$pad"
 }
 
-#the art is 66 columns wide (figlet "ANSI Shadow" font)
+#the art is 101 columns wide (figlet "DOS Rebel" font). each line has its own
+#color, a cyan gradient from dark at the top to light at the bottom
 print_banner() {
-  local pad="$(get_center_pad 66)"
+  local pad="$(get_center_pad 101)"
 
   echo
-  echo -e "${pad}\033[38;5;196m ███████╗██╗  ██╗██╗███╗   ███╗██████╗  ██████╗  ██████╗ ████████╗\033[0m"
-  echo -e "${pad}\033[38;5;208m ██╔════╝██║  ██║██║████╗ ████║██╔══██╗██╔═══██╗██╔═══██╗╚══██╔══╝\033[0m"
-  echo -e "${pad}\033[38;5;226m ███████╗███████║██║██╔████╔██║██████╔╝██║   ██║██║   ██║   ██║\033[0m"
-  echo -e "${pad}\033[38;5;46m ╚════██║██╔══██║██║██║╚██╔╝██║██╔══██╗██║   ██║██║   ██║   ██║\033[0m"
-  echo -e "${pad}\033[38;5;51m ███████║██║  ██║██║██║ ╚═╝ ██║██████╔╝╚██████╔╝╚██████╔╝   ██║\033[0m"
-  echo -e "${pad}\033[38;5;201m ╚══════╝╚═╝  ╚═╝╚═╝╚═╝     ╚═╝╚═════╝  ╚═════╝  ╚═════╝    ╚═╝\033[0m"
+  echo -e "${pad}\033[38;5;39m  █████████  █████   █████ █████ ██████   ██████ ███████████     ███████       ███████    ███████████\033[0m"
+  echo -e "${pad}\033[38;5;39m ███░░░░░███░░███   ░░███ ░░███ ░░██████ ██████ ░░███░░░░░███  ███░░░░░███   ███░░░░░███ ░█░░░███░░░█\033[0m"
+  echo -e "${pad}\033[38;5;38m░███    ░░░  ░███    ░███  ░███  ░███░█████░███  ░███    ░███ ███     ░░███ ███     ░░███░   ░███  ░\033[0m"
+  echo -e "${pad}\033[38;5;44m░░█████████  ░███████████  ░███  ░███░░███ ░███  ░██████████ ░███      ░███░███      ░███    ░███\033[0m"
+  echo -e "${pad}\033[38;5;45m ░░░░░░░░███ ░███░░░░░███  ░███  ░███ ░░░  ░███  ░███░░░░░███░███      ░███░███      ░███    ░███\033[0m"
+  echo -e "${pad}\033[38;5;45m ███    ░███ ░███    ░███  ░███  ░███      ░███  ░███    ░███░░███     ███ ░░███     ███     ░███\033[0m"
+  echo -e "${pad}\033[38;5;51m░░█████████  █████   █████ █████ █████     █████ ███████████  ░░░███████░   ░░░███████░      █████\033[0m"
+  echo -e "${pad}\033[38;5;51m ░░░░░░░░░  ░░░░░   ░░░░░ ░░░░░ ░░░░░     ░░░░░ ░░░░░░░░░░░     ░░░░░░░       ░░░░░░░       ░░░░░\033[0m"
   echo
   echo -e "$(get_center_pad 12)\033[38;5;245mby \033[38;5;213mMpod-soft\033[0m"
   echo
@@ -179,38 +182,46 @@ print_banner() {
 print_selector() {
   local rootfs_partitions="$1"
   local i=1
-  #the box is 52 columns wide: 50 columns of content between the borders
-  local pad="$(get_center_pad 52)"
+  #the box is 68 columns wide like the installer's, and every row keeps 5
+  #columns of space inside the borders
+  local pad="$(get_center_pad 68)"
 
-  echo "${pad}╭────────────── ${c_title}Select an OS to boot${c_reset} ──────────────╮"
-  echo "${pad}│                                                  │"
+  print_box_edge "$pad" "" "╭" "─" "╮" "Select an OS to boot"
+  print_box_row "$pad" "" "│" "" 0
 
   if [ "${rootfs_partitions}" ]; then
     for rootfs_partition in $rootfs_partitions; do
       #i don't know of a better way to split a string in the busybox shell
       local part_path=$(echo $rootfs_partition | cut -d ":" -f 1)
       local part_name=$(echo $rootfs_partition | cut -d ":" -f 2)
-      #"[i]  name" on the left, the device path right-aligned
-      local label="[${i}]  ${part_name}"
-      local fill=$(( 44 - ${#label} - ${#part_path} ))
+      #a blank row between entries, then "[i]   name" on the left and the
+      #device path right-aligned
+      [ "$i" -gt 1 ] && print_box_row "$pad" "" "│" "" 0
+      local label="[${i}]   ${part_name}"
+      local fill=$(( 56 - ${#label} - ${#part_path} ))
       [ "$fill" -lt 1 ] && fill=1
-      echo "${pad}│   ${c_num}[${i}]${c_reset}  ${part_name}$(print_spaces "$fill")${c_dim}${part_path}${c_reset}   │"
+      print_box_row "$pad" "" "│" \
+        "  ${c_num}[${i}]${c_reset}   ${part_name}$(print_spaces "$fill")${c_dim}${part_path}${c_reset}  " \
+        $(( 4 + ${#label} + fill + ${#part_path} ))
       i=$((i+1))
     done
   else
-    echo "${pad}│   no bootable partitions found.                  │"
-    echo "${pad}│   please see the shimboot documentation          │"
-    echo "${pad}│   to mark a partition as bootable.               │"
+    for msg in "no bootable partitions found." "please see the shimboot documentation" "to mark a partition as bootable."; do
+      print_box_row "$pad" "" "│" "  $msg" $(( 2 + ${#msg} ))
+    done
   fi
 
-  echo "${pad}│                                                  │"
-  echo "${pad}├──────────────────────────────────────────────────┤"
-  echo "${pad}│   ${c_warn}[i]${c_reset}  install shimboot to internal disk         │"
-  echo "${pad}╰──────────────────────────────────────────────────╯"
-  echo "$(get_center_pad 36)${c_num}[q]${c_dim} reboot   ${c_num}[s]${c_dim} shell   ${c_num}[l]${c_dim} license${c_reset}"
+  print_box_row "$pad" "" "│" "" 0
+  print_box_edge "$pad" "" "├" "─" "┤"
+  print_box_row "$pad" "" "│" "" 0
+  print_box_row "$pad" "" "│" "  ${c_warn}[i]${c_reset}   install shimboot to internal disk" 41
+  print_box_row "$pad" "" "│" "" 0
+  print_box_edge "$pad" "" "╰" "─" "╯"
   echo
-  #leave the cursor indented so get_selection's prompt lines up with the box
-  echo -n "$pad"
+  echo "$(get_center_pad 42)${c_num}[q]${c_dim} reboot      ${c_num}[s]${c_dim} shell      ${c_num}[l]${c_dim} license${c_reset}"
+  echo
+  #leave the cursor where get_selection's prompt lines up with the entries
+  echo -n "${pad}      "
 }
 
 get_selection() {
